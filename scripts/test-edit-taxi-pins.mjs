@@ -126,6 +126,13 @@ const stub = recs => [
   "    JSON.stringify(CAT),{status:200,headers:{'Content-Type':'application/json'}}));",
   "  if(i && (i.method==='PUT'||i.method==='POST') && s.indexOf('/expenses')>=0){",
   "    window.__saved = i.body; return new Promise(()=>{}); }",
+  /* 8 ธ.ค. 2569 — หน้าแก้ไขดึงใบเดียวผ่าน GET /expenses/:id แล้ว
+     ใบเดียวต้องคืน "ออบเจ็กต์" ส่วนรายการคืน "อาร์เรย์" ห้ามสลับกัน */
+  "  var mOne = s.match(/\\/expenses\\/(\\d+)(\\?|$)/);",
+  "  if (mOne) { var one = RECS.find(function (x) { return String(x.id) === mOne[1]; });",
+  "    return Promise.resolve(one ? new Response(JSON.stringify(one),",
+  "      {status:200,headers:{'Content-Type':'application/json'}})",
+  "      : new Response('{\"error\":\"not found\"}',{status:404})); }",
   "  if(s.indexOf('/expenses')>=0) return Promise.resolve(new Response(",
   "    JSON.stringify(RECS), {status:200,headers:{'Content-Type':'application/json'}}));",
   "  if(s.indexOf('/profiles')>=0) return Promise.resolve(new Response('[]',",
