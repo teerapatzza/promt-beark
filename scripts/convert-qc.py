@@ -200,8 +200,11 @@ def main(src, dst):
             continue
 
         rec = {}
+        phone_was_number = False
         for col, _want, key, conv in COLS:
             raw = cell(col)
+            if key == 'phone' and isinstance(raw, (int, float)):
+                phone_was_number = True
             if isinstance(raw, str):
                 if raw != raw.strip():
                     trimmed += 1
@@ -227,8 +230,22 @@ def main(src, dst):
                 issues.append({'qc_id': qid, 'field': 'national_id',
                                'issue': 'ไม่ใช่ 13 หลัก (ส่งตามต้นทาง)'})
 
+        # เบอร์โทร: ถ้าช่องถูกเก็บเป็นตัวเลข Excel ตัดเลข 0 หน้าทิ้ง ต้องเติมคืน
+        # แล้วทำให้เหลือรูปแบบเดียวแบบเดียวกับทะเบียนผู้เยี่ยมสำรวจ ปลายทางจะได้เทียบกันได้
         if rec.get('phone'):
-            rec['phone'] = norm(rec['phone'])
+            if phone_was_number:
+                rec['phone'] = '0' + rec['phone']
+                issues.append({'qc_id': qid, 'field': 'phone',
+                               'issue': 'Excel ตัดเลข 0 หน้าเบอร์ทิ้ง เติมคืนแล้ว'})
+            d = re.sub(r'[\s-]', '', rec['phone'])
+            if re.fullmatch(r'0\d{8,9}', d):
+                rec['phone'] = d
+            else:
+                issues.append({'qc_id': qid, 'field': 'phone',
+                               'issue': 'เบอร์โทรไม่ใช่รูปแบบเบอร์เดียว 9-10 หลัก (ส่งตามต้นทาง)'})
+        # อีเมลเป็นตัวพิมพ์เล็กให้เหมือนกันทุกทะเบียน ไม่งั้นเทียบคนข้ามไฟล์ไม่ตรง
+        if rec.get('email'):
+            rec['email'] = norm(rec['email']).lower()
 
         # ── ประวัติต่ออายุ กางเป็นรายการ ──
         # เก็บเฉพาะของคนนี้ไว้ต่างหาก ห้ามไปไล่หาใน registrations ทั้งก้อน
@@ -275,6 +292,16 @@ def main(src, dst):
         rec['renewal_rounds'] = len(mine)
 
         consultants.append(rec)
+
+    # เลขทะเบียนซ้ำได้ในไฟล์ต้นทาง ไม่ใช่เหตุให้หยุดแปลง แต่ปลายทางต้องรู้
+    # ถ้า DS เอา qc_id ไป join เป็นคีย์หลักโดยไม่รู้ จำนวนแถวจะบานโดยไม่มีใครสังเกต
+    seen = {}
+    for r in consultants:
+        seen[r['qc_id']] = seen.get(r['qc_id'], 0) + 1
+    for dup_id, n in seen.items():
+        if n > 1:
+            issues.append({'qc_id': dup_id, 'field': 'qc_id',
+                           'issue': 'เลขทะเบียนซ้ำ {} แถว ห้ามใช้เป็นคีย์หลักตอน join'.format(n)})
 
     out = {
         'source': {'file': src.replace('\\', '/').split('/')[-1], 'sheet': 'ทะเบียน QC',

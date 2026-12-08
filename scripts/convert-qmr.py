@@ -139,8 +139,11 @@ def main(src, dst):
             continue
 
         rec = {}
+        phone_was_number = False
         for col, _want, key, conv in COLS:
             raw = cell(col)
+            if key == 'phone' and isinstance(raw, (int, float)):
+                phone_was_number = True
             if isinstance(raw, str):
                 if raw != raw.strip():
                     trimmed += 1
@@ -156,8 +159,19 @@ def main(src, dst):
         # รวมชื่อให้ฝั่งปลายทางใช้ง่าย โดยไม่ทิ้งช่องแยกเดิม
         rec['full_name'] = ' '.join(x for x in (first, last) if x) or None
 
+        # เบอร์โทร: ถ้าช่องถูกเก็บเป็นตัวเลข Excel ตัดเลข 0 หน้าทิ้ง ต้องเติมคืน
+        # แล้วทำให้เหลือรูปแบบเดียวแบบเดียวกับทะเบียนผู้เยี่ยมสำรวจและ QC
         if rec.get('phone'):
-            rec['phone'] = norm(rec['phone'])
+            if phone_was_number:
+                rec['phone'] = '0' + rec['phone']
+                issues.append({'ref': ref, 'field': 'phone',
+                               'issue': 'Excel ตัดเลข 0 หน้าเบอร์ทิ้ง เติมคืนแล้ว'})
+            d = re.sub(r'[\s-]', '', rec['phone'])
+            if re.fullmatch(r'0\d{8,9}', d):
+                rec['phone'] = d
+            else:
+                issues.append({'ref': ref, 'field': 'phone',
+                               'issue': 'เบอร์โทรไม่ใช่รูปแบบเบอร์เดียว 9-10 หลัก (ส่งตามต้นทาง)'})
         if rec.get('email'):
             rec['email'] = norm(rec['email']).lower()
 
