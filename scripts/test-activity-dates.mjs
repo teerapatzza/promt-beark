@@ -105,6 +105,15 @@ const stub = [
   "    JSON.stringify(CATS),{status:200,headers:{'Content-Type':'application/json'}}));",
   "  if(i&&(i.method==='POST'||i.method==='PUT')&&s.indexOf('/expenses')>=0){",
   "    window.__saved=i.body; return new Promise(()=>{}); }",
+  /* 8 ธ.ค. 2569 — หน้าแก้ไขเปลี่ยนไปดึงใบเดียวผ่าน GET /expenses/:id
+     (เดิมดึงทั้งรายการมาหาเอง ซึ่งบน production คือ 126 MB ต่อการกดแก้หนึ่งครั้ง)
+     stub จึงต้องแยกสองเส้นทาง: ใบเดียวคืน "ออบเจ็กต์" รายการคืน "อาร์เรย์"
+     ถ้าคืนอาร์เรย์ให้เส้นทางใบเดียว หน้าเว็บจะได้ข้อมูลผิดรูปแล้วกรอกฟอร์มไม่ขึ้น */
+  "  var mOne = s.match(/\\/expenses\\/(\\d+)(\\?|$)/);",
+  "  if (mOne) { var one = [OLD,OLD2].find(function(x){ return String(x.id)===mOne[1]; });",
+  "    return Promise.resolve(one ? new Response(JSON.stringify(one),",
+  "      {status:200,headers:{'Content-Type':'application/json'}})",
+  "      : new Response('{\"error\":\"not found\"}',{status:404})); }",
   "  if(s.indexOf('/expenses')>=0) return Promise.resolve(new Response(",
   "    JSON.stringify([OLD,OLD2]),{status:200,headers:{'Content-Type':'application/json'}}));",
   "  if(s.indexOf('/profiles')>=0) return Promise.resolve(new Response('[]',",

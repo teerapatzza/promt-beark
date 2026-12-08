@@ -102,6 +102,13 @@ const STUB = [
   "  if ((m === 'POST' || m === 'PUT') && s.indexOf('/expenses') >= 0) {",
   "    window.__saved = i.body; window.__savedMethod = m + ' ' + s;",
   "    return new Promise(function () {}); }",
+  /* 8 ธ.ค. 2569 — ทั้งโหมดแก้ไขและโหมดทำซ้ำเปลี่ยนไปดึงใบเดียวผ่าน GET /expenses/:id
+     ใบเดียวต้องคืน "ออบเจ็กต์" ส่วนรายการคืน "อาร์เรย์" ห้ามสลับกัน */
+  "  var mOne = s.match(/\\/expenses\\/(\\d+)(\\?|$)/);",
+  "  if (mOne && m === 'GET') { var one = [SRC, COPIED].find(function (x) { return String(x.id) === mOne[1]; });",
+  "    return Promise.resolve(one ? new Response(JSON.stringify(one),",
+  "      {status:200, headers:{'Content-Type':'application/json'}})",
+  "      : new Response('{\"error\":\"not found\"}', {status:404})); }",
   "  if (s.indexOf('/expenses') >= 0 && m === 'GET') return Promise.resolve(new Response(",
   "    JSON.stringify([SRC, COPIED]), {status:200, headers:{'Content-Type':'application/json'}}));",
   "  if (s.indexOf('/profiles') >= 0) return Promise.resolve(new Response('[]',",

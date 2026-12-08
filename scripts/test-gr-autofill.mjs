@@ -161,8 +161,16 @@ try {
     "    JSON.stringify(CATS), {status:200, headers:{'Content-Type':'application/json'}}));",
     /* ใบเก่าที่มีแถวในตารางอยู่แล้ว จำลองจากใบจริงบน production
        (ค่าที่พัก 990 x 2 = 1,980 และตารางมีบรรทัดนั้นอยู่แล้วหนึ่งแถว)
-       โหมดแก้ไขของหน้านี้ดึง /expenses ทั้งรายการแล้วค่อยหาตาม id
-       จึงต้องคืนเป็นอาร์เรย์ ไม่ใช่ตอบที่ /expenses/<id> */
+
+       8 ธ.ค. 2569 — โหมดแก้ไขเปลี่ยนไปดึงใบเดียวผ่าน GET /expenses/:id
+       ใบเดียวต้องคืน "ออบเจ็กต์" ส่วนรายการคืน "อาร์เรย์" ห้ามสลับกัน
+       เคยคืนอาร์เรย์ให้ทั้งสองเส้นทาง หน้าเว็บจึงได้ข้อมูลผิดรูปแล้วกรอกไม่ขึ้น */
+    "  var mOne = s.match(/\\/expenses\\/(\\d+)(\\?|$)/);",
+    "  if (mOne && (!i || !i.method || i.method === 'GET'))",
+    "    return Promise.resolve(mOne[1] === '9470'",
+    "      ? new Response(JSON.stringify(" + JSON.stringify(SAVED_OLD) + "),",
+    "          {status:200, headers:{'Content-Type':'application/json'}})",
+    "      : new Response('{\"error\":\"not found\"}', {status:404}));",
     "  if (s.indexOf('/expenses') >= 0 && (!i || !i.method || i.method === 'GET'))",
     "    return Promise.resolve(new Response(JSON.stringify([" + JSON.stringify(SAVED_OLD) + "]),",
     "      {status:200, headers:{'Content-Type':'application/json'}}));",
