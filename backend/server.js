@@ -1453,6 +1453,12 @@ app.use('/dw', require('./dw-surveyors')({
     apiKey: process.env.DW_SURVEYOR_KEY || '',
     file: process.env.DW_SURVEYOR_FILE || '/app/data/dw/surveyors.json'
 }));
+// ทะเบียนที่ปรึกษา QC และ QMR (มีข้อมูลส่วนบุคคล) กุญแจแยกอีกชุด ต้องอยู่ก่อน dw-export เช่นกัน
+app.use('/dw', require('./dw-registers')({
+    apiKey: process.env.DW_REGISTER_KEY || '',
+    qcFile: process.env.DW_QC_FILE || '/app/data/dw/qc.json',
+    qmrFile: process.env.DW_QMR_FILE || '/app/data/dw/qmr.json'
+}));
 app.use('/dw', require('./dw-export')({ db, apiKey: process.env.DW_API_KEY || '' }));
 
 // ── Health ────────────────────────────────────────────────

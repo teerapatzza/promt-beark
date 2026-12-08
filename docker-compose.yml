@@ -30,6 +30,9 @@ services:
       # กุญแจแยกสำหรับทะเบียนผู้เยี่ยมสำรวจ (/dw/surveyor*) มีข้อมูลส่วนบุคคล
       # ไม่ตั้ง = ปิดสนิท ตอบ 503
       - DW_SURVEYOR_KEY=${DW_SURVEYOR_KEY:-}
+      # กุญแจแยกสำหรับทะเบียนที่ปรึกษา QC และ QMR (/dw/qc-*, /dw/qmr) มีข้อมูลส่วนบุคคล
+      # ไม่ตั้ง = ปิดสนิท ตอบ 503
+      - DW_REGISTER_KEY=${DW_REGISTER_KEY:-}
 
   frontend:
     build:
