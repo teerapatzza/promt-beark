@@ -7,6 +7,8 @@ const path = require('path');
 const fs = require('fs');
 const { validateExpense } = require('./validation');
 const { mountMicrosoftAuth, MICROSOFT_LOGIN_ENABLED, NO_PASSWORD } = require('./microsoft-auth');
+// ย่อใบเบิกให้เหลือเท่าที่หน้ารายการต้องใช้ — เหตุผลอยู่ใน backend/expense-list.js
+const { toListItem } = require('./expense-list.js');
 
 const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data', 'prompt-berk.db');
 const PORT = process.env.PORT || 3000;
@@ -495,14 +497,37 @@ app.get('/expenses', requireAuth, (req, res) => {
   } else {
     rows = db.prepare('SELECT e.id, e.data, e.user_id, e.created_at, u.email as owner_email FROM expenses e LEFT JOIN users u ON u.id = e.user_id ORDER BY e.id DESC').all();
   }
+  /* 8 ธ.ค. 2569 — ตัดไฟล์แนบออกจากรายการ
+     ใบเบิก 552 ใบบน production รวม 126.82 MB ในนั้นเป็นรูป 124.21 MB (98%)
+     หน้าประวัติโหลดทั้งก้อนทุกครั้งทั้งที่ใช้แค่จำนวนไฟล์
+     รูปจริงดึงทีละใบตอนจะสร้างเอกสาร ผ่าน GET /expenses/:id ด้านล่าง
+     ตรรกะการตัดอยู่ที่ backend/expense-list.js เพื่อให้เขียนเทสต์ได้ */
   res.json(rows.map(r => {
     const obj = JSON.parse(r.data);
     obj.id = r.id;
     obj.userId = r.user_id;
     if (r.owner_email) obj.ownerEmail = r.owner_email;
     if (!obj.createdAt) obj.createdAt = r.created_at;
-    return obj;
+    return toListItem(obj);
   }));
+});
+
+/* ใบเดียวพร้อมไฟล์แนบครบ — ใช้ตอนสร้างเอกสาร ตอนเปิดใบมาแก้ และตอนทำซ้ำ
+   สิทธิ์ยึดตามกฎเดียวกับรายการด้านบนเป๊ะ: role 'user' เห็นเฉพาะใบตัวเอง
+   ที่เหลือ (admin / approver) เห็นได้ทุกใบ ห้ามหย่อนกว่านี้ */
+app.get('/expenses/:id', requireAuth, (req, res) => {
+  const id = parseInt(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Bad id' });
+  const row = db.prepare('SELECT id, data, user_id, created_at FROM expenses WHERE id = ?').get(id);
+  if (!row) return res.status(404).json({ error: 'Expense not found' });
+  if (req.user.role === 'user' && row.user_id !== req.user.id)
+    return res.status(403).json({ error: 'Forbidden' });
+  let obj;
+  try { obj = JSON.parse(row.data); } catch (e) { return res.status(500).json({ error: 'Bad record' }); }
+  obj.id = row.id;
+  obj.userId = row.user_id;
+  if (!obj.createdAt) obj.createdAt = row.created_at;
+  res.json(obj);
 });
 
 app.post('/expenses', requireAuth, (req, res) => {

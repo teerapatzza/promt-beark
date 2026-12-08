@@ -3868,19 +3868,27 @@
         const editId = urlParams.get('edit');
         if (editId) {
             try {
-                const res = await fetch(`${API_BASE}/expenses`);
-                if (res.ok) {
-                    const all = await res.json();
-                    const expense = all.find(e => String(e.id) === editId);
-                    if (expense) {
-                        editingExpenseId = editId;
-                        document.getElementById('editModeBanner').classList.remove('hidden');
-                        document.getElementById('pageTitle').textContent = 'แก้ไขรายการเบิก';
-                        document.getElementById('submitBtn').textContent = 'อัปเดตรายการ';
-                        document.getElementById('profileSelectorBox').classList.add('hidden');
-                        await prefillForm(expense);
-                    }
-                }
+                /* 8 ธ.ค. 2569 — เดิมดึงใบทั้งรายการมาหาใบเดียว
+                   บน production นั่นคือ 126 MB ต่อการกดแก้ไขหนึ่งครั้ง
+                   ตอนนี้รายการไม่มีไฟล์แนบติดมาแล้ว จึงต้องดึงใบเดียวแบบเต็ม
+                   ใบเต็มสำคัญมาก เพราะ existingAttachments มาจากตรงนี้
+                   ถ้าได้ใบที่ไม่มีไฟล์แนบมา แล้วผู้ใช้กดบันทึก ไฟล์แนบจริงจะถูกลบทิ้ง
+
+                   ทุกทางที่ล้มเหลวต้องโยนออกไปให้ catch ด้านล่างจัดการ ห้ามเงียบ
+                   ถ้าเงียบ editingExpenseId จะยังเป็น null แล้วการกดบันทึก
+                   จะกลายเป็น "สร้างใบใหม่" แทนที่จะเป็น "แก้ใบเดิม" ได้ใบซ้ำโดยไม่มีใครรู้ */
+                const res = await fetch(`${API_BASE}/expenses/${encodeURIComponent(editId)}`);
+                if (!res || !res.ok) throw new Error('ดึงใบไม่สำเร็จ HTTP ' + (res ? res.status : '-'));
+                const expense = await res.json();
+                if (!expense || typeof expense !== 'object') throw new Error('ใบที่ได้มาไม่ใช่ข้อมูลที่ใช้ได้');
+                // ใบที่ถูกตัดไฟล์แนบออกห้ามเอามาแก้เด็ดขาด เพราะจะบันทึกทับจนไฟล์หาย
+                if (expense.attachmentsStripped) throw new Error('ใบที่ได้มาไม่มีไฟล์แนบครบ');
+                editingExpenseId = editId;
+                document.getElementById('editModeBanner').classList.remove('hidden');
+                document.getElementById('pageTitle').textContent = 'แก้ไขรายการเบิก';
+                document.getElementById('submitBtn').textContent = 'อัปเดตรายการ';
+                document.getElementById('profileSelectorBox').classList.add('hidden');
+                await prefillForm(expense);
             } catch (e) {
                 /* 21 ต.ค. 2569 — เดิมกลืนข้อผิดพลาดทิ้งเงียบ ๆ
                    ใบที่คืนค่าไม่สำเร็จจึงโผล่มาแบบกรอกครึ่งเดียวโดยไม่มีใครรู้
@@ -3909,11 +3917,15 @@
         const copyId = urlParams.get('copy');
         if (copyId && !editId) {
             try {
-                const res = await fetch(`${API_BASE}/expenses`);
+                /* 8 ธ.ค. 2569 — ดึงใบเดียวแบบเต็มเหมือนโหมดแก้ไข
+                   เดิมดึงทั้งรายการมาหา ซึ่งตอนนี้ไม่มีไฟล์แนบติดมาแล้ว
+                   ถ้าปล่อยไว้ ใบที่ทำซ้ำจะไม่มีไฟล์แนบเลย ทั้งที่ตกลงกันว่าต้องคัดลอกไปด้วย
+                   และผู้ใช้จะไม่รู้จนกว่าจะเปิด PDF ออกมาดู */
+                const res = await fetch(`${API_BASE}/expenses/${encodeURIComponent(copyId)}`);
                 if (!res || !res.ok) throw new Error('ดึงใบต้นฉบับไม่สำเร็จ HTTP ' + (res ? res.status : '-'));
-                const all = await res.json();
-                const src = Array.isArray(all) ? all.find(e => String(e.id) === copyId) : null;
-                if (!src) throw new Error('ไม่พบใบต้นฉบับเลขที่ ' + copyId);
+                const src = await res.json();
+                if (!src || typeof src !== 'object') throw new Error('ไม่พบใบต้นฉบับเลขที่ ' + copyId);
+                if (src.attachmentsStripped) throw new Error('ใบต้นฉบับที่ได้มาไม่มีไฟล์แนบครบ');
 
                 await prefillForm(src);               // เติมทุกอย่างรวมไฟล์แนบ
                 copiedFromId = copyId;
@@ -6194,7 +6206,11 @@
             /* บอกเซิร์ฟเวอร์ว่ารายการไฟล์แนบที่ส่งมาคือรายการที่ตั้งใจให้เหลือจริง ๆ
                ไม่ใช่ "ลืมส่ง" — ถ้าไม่มีธงนี้ เซิร์ฟเวอร์จะคืนไฟล์เดิมกลับมาให้
                ซึ่งทำให้ลบไฟล์ออกจนหมดไม่ได้เลย (ดูคอมเมนต์ที่ PUT /expenses/:id) */
-            attachmentsComplete: true
+            /* 8 ธ.ค. 2569 — ติดธงได้เฉพาะตอนที่รู้จริงว่าใบนี้มีไฟล์อะไรบ้าง
+               ถ้าเปิดใบมาแก้แล้วโหลดไฟล์แนบเดิมมาไม่ได้ ห้ามติดธงเด็ดขาด
+               ไม่งั้นเซิร์ฟเวอร์จะเชื่อว่า "ผู้ใช้ตั้งใจลบทั้งหมด" แล้วลบของจริงทิ้งถาวร
+               ไม่ติดธง = ตาข่ายที่ PUT /expenses/:id คืนไฟล์เดิมให้ ข้อมูลไม่หาย */
+            attachmentsComplete: attachmentsKnown === true
         };
 
         try {
@@ -6250,6 +6266,9 @@
      *  ไม่งั้น PUT จะเขียนทับด้วย images:[] แล้วใบเสร็จเดิมหายหมด
      *  (ช่องอัปโหลดว่างเปล่าเสมอตอนเปิดมาแก้ ใส่ไฟล์เดิมกลับเข้าไปไม่ได้) */
     let existingAttachments = [];
+    /* รู้แน่ชัดไหมว่าใบที่กำลังแก้มีไฟล์แนบอะไรบ้าง (8 ธ.ค. 2569)
+       ใบใหม่ถือว่ารู้ (ยังไม่มีไฟล์อะไรเลยจริง ๆ) ใบที่เปิดมาแก้ตั้งค่าใน prefillForm */
+    let attachmentsKnown = true;
     /* ทำซ้ำใบเบิก (4 ธ.ค. 2569) — จำไว้ว่าใบนี้คัดลอกมาจากใบไหน และของใคร
        ชื่อเจ้าของใบต้นฉบับใช้เทียบตอนบันทึก ถ้าผู้ใช้เปลี่ยนชื่อผู้ขอเบิก
        แปลว่ากำลังทำใบให้คนอื่น ไฟล์แนบที่ติดมาจึงเป็นของคนเดิม ต้องถามก่อน */
@@ -6331,8 +6350,12 @@
     async function prefillForm(expense) {
         const meta = expense.inputMetadata || {};
 
-        existingAttachments = (expense.attachments && Array.isArray(expense.attachments.images))
-            ? expense.attachments.images.slice() : [];
+        /* 8 ธ.ค. 2569 — บันทึกไว้ด้วยว่า "รู้จริงไหมว่าใบนี้มีไฟล์แนบอะไรบ้าง"
+           Array.isArray เป็นจริง = เซิร์ฟเวอร์ส่งรายการไฟล์มาจริง (ว่างก็คือว่างจริง)
+           เป็นเท็จ = ไม่ได้ส่งมา ซึ่งแปลว่า "ไม่รู้" ไม่ใช่ "ไม่มี"
+           ธงนี้ใช้ตัดสินว่าจะติด attachmentsComplete ตอนบันทึกได้หรือไม่ */
+        attachmentsKnown = !!(expense.attachments && Array.isArray(expense.attachments.images));
+        existingAttachments = attachmentsKnown ? expense.attachments.images.slice() : [];
         showExistingAttachments();
 
         document.getElementById('requestedBy').value = expense.requestedBy || '';
