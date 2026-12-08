@@ -201,8 +201,13 @@
                  และตรึงคอลัมน์ปุ่มไว้ขอบขวา เผื่อจอแคบจนยังต้องเลื่อนอยู่ดี
 
                  ความกว้างสองค่านี้วัดมาจากของจริง ห้ามเดา
-                   ดำเนินการ 352px : ปุ่มสี่ปุ่มกินจริง 273px + ช่องไฟ 18px + ขอบ 32px = 323px
-                                     ของเดิมให้ 320px ขาดไป 3px ปุ่ม PDF เลยตกบรรทัดทุกแถว
+                   ดำเนินการ 408px : 4 ธ.ค. 2569 เพิ่มปุ่ม "ทำซ้ำ" เป็นปุ่มที่ห้า
+                                     ปุ่มห้าปุ่มกินจริง 365px + ขอบ 32px = 397px
+                                     ค่าเดิม 352px ไม่พอ เนื้อหาล้นจนตารางกว้างกว่าจอ 6px
+                                     และปุ่ม PDF หลุดออกนอกขอบตาราง (test-history-table จับได้)
+                   ดำเนินการ 352px : (ค่าเดิมก่อนมีปุ่มทำซ้ำ) ปุ่มสี่ปุ่มกินจริง 273px
+                                     + ช่องไฟ 18px + ขอบ 32px = 323px
+                                     ก่อนหน้านั้นให้ 320px ขาดไป 3px ปุ่ม PDF ตกบรรทัดทุกแถว
                    ผู้ขอเบิก 288px : วัดชื่อทั้ง 161 คนในทะเบียนด้วยฟอนต์จริง ยาวสุดคือ
                                      "ศ.พญ.ยุวเรศมคฐ์ สิทธิชาญบัญชา" 199px + วงกลมย่อ 28 + ช่องไฟ 8 + ขอบ 32 = 267px -->
             <div class="overflow-x-auto">
@@ -215,7 +220,7 @@
                             <th class="p-5 font-bold">กิจกรรม / รายการ</th>
                             <th class="p-5 font-bold text-right w-32">ยอดเงิน (บาท)</th>
                             <th class="p-5 font-bold text-center w-28">รูปแนบ</th>
-                            <th class="p-5 font-bold text-center w-[352px] sticky right-0 bg-slate-800 z-10">ดำเนินการ</th>
+                            <th class="p-5 font-bold text-center w-[408px] sticky right-0 bg-slate-800 z-10">ดำเนินการ</th>
                         </tr>
                     </thead>
                     <tbody id="tbody" class="divide-y divide-slate-100 text-sm"></tbody>
@@ -262,7 +267,7 @@
                         <span class="text-slate-400 font-bold">–</span>
                         <input type="date" id="copyPeriodEnd" class="flex-1 border border-slate-200 px-3 py-2 rounded-lg text-sm outline-none focus:border-violet-400">
                     </div>
-                    <p class="text-[11px] text-slate-400 mt-1">เว้นว่างได้ ถ้าเว้นไว้จะไปกรอกในหน้าถัดไป</p>
+                    <p class="text-[11px] text-slate-400 mt-1">คัดลอกมาจากใบเดิม แก้ได้ หรือเว้นว่างไว้ไปกรอกในหน้าถัดไปก็ได้</p>
                 </div>
                 <p id="copyModalWarn" class="hidden text-xs bg-amber-50 border border-amber-200 text-amber-800 px-3 py-2 rounded-lg leading-relaxed"></p>
             </div>
@@ -503,21 +508,28 @@
 
             // เติมชื่อเดิมไว้ให้แก้ ไม่ใช่ปล่อยว่าง เพราะส่วนใหญ่แก้แค่ครั้งที่/รุ่นที่
             q('copyActivityName').value = meta._activityName || '';
-            // วันที่ปล่อยว่าง ตั้งใจให้กรอกใหม่ ทริปใหม่คือวันใหม่เสมอ
-            ['copyTravelStart','copyTravelEnd','copyPeriodStart','copyPeriodEnd']
-                .forEach(i => { if (q(i)) q(i).value = ''; });
+
+            /* 4 ธ.ค. 2569 — วันที่คัดลอกมาให้ด้วย แล้วให้ผู้ใช้แก้เอง
+               เดิมปล่อยว่างเพราะคิดจากเคส "คนเดิมเดินทางซ้ำ" ซึ่งวันต้องเปลี่ยนแน่
+               แต่เคสจริงที่เจ้าของงานต้องการคือ "ประชุมเดียวกัน คนละคน 10 ใบ"
+               วันเดินทางและวันจัดกิจกรรมเหมือนกันทุกใบ ปล่อยว่างคือบังคับกรอก 10 รอบ
+               จึงเติมมาให้แล้วเตือนให้ตรวจแทน */
+            if (q('copyTravelStart')) q('copyTravelStart').value = tr.startDate   || '';
+            if (q('copyTravelEnd'))   q('copyTravelEnd').value   = tr.endDate     || '';
+            if (q('copyPeriodStart')) q('copyPeriodStart').value = tr.periodStart || '';
+            if (q('copyPeriodEnd'))   q('copyPeriodEnd').value   = tr.periodEnd   || '';
 
             const n = (src.attachments && Array.isArray(src.attachments.images))
                 ? src.attachments.images.length : 0;
             const warn = q('copyModalWarn');
             if (warn) {
+                const lines = ['วันที่คัดลอกมาจากใบเดิม ถ้าทริปนี้เป็นคนละวัน แก้ให้ตรงก่อนกดสร้าง'];
                 if (n > 0) {
-                    warn.textContent = 'ใบต้นฉบับมีไฟล์แนบ ' + n + ' ไฟล์ ระบบจะคัดลอกไปให้ด้วย'
-                        + ' — ถ้าใบใหม่เป็นของคนอื่น อย่าลืมเปลี่ยนไฟล์แนบให้เป็นของเจ้าตัว';
-                    warn.classList.remove('hidden');
-                } else {
-                    warn.classList.add('hidden');
+                    lines.push('ใบต้นฉบับมีไฟล์แนบ ' + n + ' ไฟล์ ระบบจะคัดลอกไปให้ด้วย'
+                        + ' — ถ้าใบใหม่เป็นของคนอื่น อย่าลืมเปลี่ยนไฟล์แนบให้เป็นของเจ้าตัว');
                 }
+                warn.textContent = lines.join(' · ');
+                warn.classList.remove('hidden');
             }
 
             const box = q('copyModal');
