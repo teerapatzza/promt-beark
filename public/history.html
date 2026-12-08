@@ -231,6 +231,50 @@
         </div>
     </div>
 
+    <!-- ══════════ ทำซ้ำใบเบิก (4 ธ.ค. 2569) ══════════
+         ถามชื่อกิจกรรมและวันที่ก่อน แล้วค่อยพาไปหน้ากรอกที่เติมของเดิมไว้ให้
+         ที่ต้องถามตรงนี้ ไม่ใช่ปล่อยให้ไปแก้เอาในฟอร์ม เพราะสามค่านี้คือสิ่งที่
+         "ต้องเปลี่ยนแน่ ๆ" ทุกครั้งที่ทำซ้ำ ถ้าลืมแก้จะได้ใบที่วันที่ผิดโดยไม่รู้ตัว -->
+    <div id="copyModal" class="fixed inset-0 z-[9999] bg-black/50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200">
+            <div class="px-6 py-4 border-b border-slate-100 bg-violet-50">
+                <h3 class="font-bold text-violet-900">ทำซ้ำใบเบิก</h3>
+                <p class="text-xs text-violet-700 mt-0.5">คัดลอกข้อมูลทั้งใบ รวมไฟล์แนบ แล้วตั้งชื่อกิจกรรมกับวันที่ใหม่</p>
+            </div>
+            <div class="px-6 py-5 space-y-4">
+                <div>
+                    <label for="copyActivityName" class="block text-xs font-bold text-slate-600 mb-1.5">ชื่อกิจกรรม</label>
+                    <input type="text" id="copyActivityName"
+                           class="w-full border border-slate-200 px-3 py-2 rounded-lg text-sm outline-none focus:border-violet-400">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">วันที่เดินทาง</label>
+                    <div class="flex items-center gap-2">
+                        <input type="date" id="copyTravelStart" class="flex-1 border border-slate-200 px-3 py-2 rounded-lg text-sm outline-none focus:border-violet-400">
+                        <span class="text-slate-400 font-bold">–</span>
+                        <input type="date" id="copyTravelEnd" class="flex-1 border border-slate-200 px-3 py-2 rounded-lg text-sm outline-none focus:border-violet-400">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">วันที่จัดกิจกรรม</label>
+                    <div class="flex items-center gap-2">
+                        <input type="date" id="copyPeriodStart" class="flex-1 border border-slate-200 px-3 py-2 rounded-lg text-sm outline-none focus:border-violet-400">
+                        <span class="text-slate-400 font-bold">–</span>
+                        <input type="date" id="copyPeriodEnd" class="flex-1 border border-slate-200 px-3 py-2 rounded-lg text-sm outline-none focus:border-violet-400">
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">เว้นว่างได้ ถ้าเว้นไว้จะไปกรอกในหน้าถัดไป</p>
+                </div>
+                <p id="copyModalWarn" class="hidden text-xs bg-amber-50 border border-amber-200 text-amber-800 px-3 py-2 rounded-lg leading-relaxed"></p>
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+                <button type="button" onclick="closeCopyModal()"
+                        class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-200 transition-colors">ยกเลิก</button>
+                <button type="button" onclick="startCopy()"
+                        class="px-4 py-2 rounded-lg text-sm font-bold text-white bg-violet-600 hover:bg-violet-700 transition-colors">สร้างสำเนา</button>
+            </div>
+        </div>
+    </div>
+
     <div id="detailsModal" class="fixed inset-0 z-[9999] bg-black/50 hidden flex items-center justify-center p-4">
         <!-- กว้างขึ้นเพราะตอนนี้แสดงเอกสารจริงซึ่งกว้าง 190mm ไม่ใช่ตารางสรุปข้อมูลแล้ว -->
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl overflow-hidden flex flex-col max-h-[92vh] border border-slate-200">
@@ -369,6 +413,15 @@
                         <td class="p-4 align-middle overflow-hidden">
                             <div class="font-semibold text-slate-800 text-sm truncate" title="${escAttr(actName)}">${actDisplay}</div>
                             <div class="text-xs text-slate-400 mt-0.5 truncate">${x.description || 'ค่าใช้จ่ายทั่วไป'}</div>
+                            <!-- 4 ธ.ค. 2569 — ใบที่ทำซ้ำมาจะพาไฟล์แนบของใบต้นฉบับมาด้วย
+                                 ป้ายนี้คือสิ่งที่เจ้าของงานขอ ให้เห็นตั้งแต่หน้ารายการว่าใบไหนควรตรวจซ้ำ -->
+                            ${(x.inputMetadata && x.inputMetadata._copiedFrom) ? `
+                            <div class="mt-1">
+                                <span class="inline-flex items-center gap-1 bg-violet-50 border border-violet-200 text-violet-700 px-2 py-0.5 rounded-md text-[10px] font-bold"
+                                      title="ใบนี้คัดลอกมาจากใบเลขที่ ${escAttr(String(x.inputMetadata._copiedFrom))} ตรวจไฟล์แนบและตัวเลขอีกครั้ง">
+                                    สำเนาจากใบ #${escAttr(String(x.inputMetadata._copiedFrom))}
+                                </span>
+                            </div>` : ''}
                         </td>
                         <!-- tabular-nums บังคับให้เลขทุกตัวกว้างเท่ากัน หลักพัน-หลักร้อยจึงตรงกันทุกแถว -->
                         <td class="p-4 align-middle text-right font-bold text-slate-900 text-sm font-mono tabular-nums">
@@ -389,6 +442,14 @@
                                     <svg class='w-3.5 h-3.5' fill='none' stroke='currentColor' viewBox='0 0 24 24'><path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z'/></svg>
                                     แก้ไข
                                 </a>
+                                <!-- 4 ธ.ค. 2569 — พี่ MAI ขอ "เพิ่ม ทำซ้ำ รายการ"
+                                     เหตุผลจริง: ประชุมครั้งหนึ่งมีคนมา 10 คน ต้องกรอกใบเบิก 10 ใบ
+                                     ข้อมูลจริง: 55 จาก 514 ใบ (11%) เป็นคนเดิม+เส้นทางเดิมซ้ำกับใบก่อนหน้า -->
+                                <button onclick="openCopyModal('${x.id}')" title="คัดลอกใบนี้เป็นใบใหม่"
+                                    class="bg-white border border-violet-200 text-violet-700 hover:bg-violet-50 px-2.5 py-1.5 rounded-lg transition-all text-xs font-semibold flex items-center gap-1 shadow-sm">
+                                    <svg class='w-3.5 h-3.5' fill='none' stroke='currentColor' viewBox='0 0 24 24'><path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z'/></svg>
+                                    ทำซ้ำ
+                                </button>
                                 <button onclick='deleteExpense(${x.id})'
                                     class="bg-white border border-red-200 text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-lg transition-all text-xs font-semibold flex items-center gap-1 shadow-sm">
                                     <svg class='w-3.5 h-3.5' fill='none' stroke='currentColor' viewBox='0 0 24 24'><path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16'/></svg>
@@ -423,6 +484,72 @@
            ตอนนี้ใช้ตัวสร้างเอกสารตัวเดียวกับปุ่ม PDF ตัวอย่างกับของจริงจึงเพี้ยนจากกันไม่ได้
            รับได้ทั้งเลขที่ใบและตัวข้อมูล เพื่อให้ลิงก์ ?id= ที่แอดมินใช้อยู่ยังทำงานเหมือนเดิม */
         let previewingExpense = null;
+
+        /* ══════════ ทำซ้ำใบเบิก (4 ธ.ค. 2569) ══════════
+           ใบสั่งทำซ้ำส่งผ่าน sessionStorage ไม่ใช่ query string
+           เพราะชื่อกิจกรรมภาษาไทยยาว ๆ ทำให้ URL อ่านไม่ออกและยาวเกินจำเป็น
+           และ sessionStorage อยู่แค่ในแท็บนี้ ปิดแท็บก็หายไป ไม่ค้างข้ามวัน */
+        const PB_COPY_KEY = 'pbCopyPlan';
+        let copySourceId = null;
+
+        function openCopyModal(id) {
+            const src = raw.find(x => String(x.id) === String(id));
+            if (!src) { alert('ไม่พบใบนี้ อาจถูกลบไปแล้ว'); return; }
+            copySourceId = src.id;
+
+            const meta = src.inputMetadata || {};
+            const tr = meta._travel || {};
+            const q = i => document.getElementById(i);
+
+            // เติมชื่อเดิมไว้ให้แก้ ไม่ใช่ปล่อยว่าง เพราะส่วนใหญ่แก้แค่ครั้งที่/รุ่นที่
+            q('copyActivityName').value = meta._activityName || '';
+            // วันที่ปล่อยว่าง ตั้งใจให้กรอกใหม่ ทริปใหม่คือวันใหม่เสมอ
+            ['copyTravelStart','copyTravelEnd','copyPeriodStart','copyPeriodEnd']
+                .forEach(i => { if (q(i)) q(i).value = ''; });
+
+            const n = (src.attachments && Array.isArray(src.attachments.images))
+                ? src.attachments.images.length : 0;
+            const warn = q('copyModalWarn');
+            if (warn) {
+                if (n > 0) {
+                    warn.textContent = 'ใบต้นฉบับมีไฟล์แนบ ' + n + ' ไฟล์ ระบบจะคัดลอกไปให้ด้วย'
+                        + ' — ถ้าใบใหม่เป็นของคนอื่น อย่าลืมเปลี่ยนไฟล์แนบให้เป็นของเจ้าตัว';
+                    warn.classList.remove('hidden');
+                } else {
+                    warn.classList.add('hidden');
+                }
+            }
+
+            const box = q('copyModal');
+            box.classList.remove('hidden');
+            box.classList.add('flex');
+            setTimeout(() => { const el = q('copyActivityName'); if (el) el.focus(); }, 50);
+        }
+
+        function closeCopyModal() {
+            const box = document.getElementById('copyModal');
+            if (box) { box.classList.add('hidden'); box.classList.remove('flex'); }
+            copySourceId = null;
+        }
+
+        function startCopy() {
+            const q = i => (document.getElementById(i) || {}).value || '';
+            const name = q('copyActivityName').trim();
+            if (!name) { alert('กรุณาตั้งชื่อกิจกรรมของใบใหม่'); return; }
+
+            const ts = q('copyTravelStart'), te = q('copyTravelEnd');
+            if (ts && te && ts > te) { alert('วันที่เดินทาง: วันเริ่มอยู่หลังวันจบ กรุณาตรวจสอบ'); return; }
+            const ps = q('copyPeriodStart'), pe = q('copyPeriodEnd');
+            if (ps && pe && ps > pe) { alert('วันที่จัดกิจกรรม: วันเริ่มอยู่หลังวันจบ กรุณาตรวจสอบ'); return; }
+
+            const plan = { id: copySourceId, activityName: name,
+                           travelStart: ts, travelEnd: te, periodStart: ps, periodEnd: pe };
+            try { sessionStorage.setItem(PB_COPY_KEY, JSON.stringify(plan)); }
+            catch (e) { alert('เบราว์เซอร์นี้เก็บข้อมูลชั่วคราวไม่ได้ จึงทำซ้ำไม่ได้'); return; }
+
+            // path สัมพัทธ์ เพราะหน้านี้ถูกเสิร์ฟทั้งที่รากและใต้ /prompt/
+            location.href = 'expense.html?copy=' + encodeURIComponent(copySourceId);
+        }
 
         async function openDetailsModal(which) {
             const data = (which && typeof which === 'object')

@@ -331,6 +331,18 @@
             </div>
         </div>
 
+        <!-- 4 ธ.ค. 2569 — ใบที่ทำซ้ำมาพาไฟล์แนบของใบต้นฉบับมาด้วย
+             แถบนี้ต้องเห็นตั้งแต่เปิดหน้า ไม่ใช่ไปรู้ตอนกดบันทึกแล้ว -->
+        <div id="copyModeBanner" class="hidden mb-6 p-4 bg-violet-50 border border-violet-200 rounded-2xl flex items-start gap-3">
+            <svg class="w-5 h-5 text-violet-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+            </svg>
+            <div>
+                <div class="font-bold text-violet-900">ใบนี้เป็นสำเนา จะถูกบันทึกเป็นรายการใหม่</div>
+                <div id="copyModeBannerText" class="text-violet-700 text-sm mt-0.5"></div>
+            </div>
+        </div>
+
         <!-- ผู้ขอเบิก — รวมกล่องค้นหาโปรไฟล์กับช่องกรอกไว้ในการ์ดเดียว ประหยัดพื้นที่แนวตั้ง
              ข้อควรระวัง: #profileSelectorBox ถูกสั่งซ่อนทั้งกล่องตอนแก้ไขใบเก่า (บรรทัดที่เรียก
              classList.add('hidden')) ช่องชื่อ/บทบาท/สังกัด จึงต้องอยู่ "นอก" กล่องนั้นเสมอ
@@ -3886,6 +3898,64 @@
                       'รายละเอียด: ' + (e && e.message ? e.message : e));
             }
         }
+
+        /* ══════════ ทำซ้ำใบเบิก (4 ธ.ค. 2569) ══════════
+           ใช้กลไกเดียวกับโหมดแก้ไขเป๊ะ ต่างกันตรงเดียวคือ "ไม่ผูกกับใบเดิม"
+           editingExpenseId ยังเป็น null พอกดบันทึกจึงเป็น POST = ใบใหม่
+           ไม่ใช่ PUT ที่เขียนทับใบต้นฉบับ
+
+           ชื่อกิจกรรมและวันที่มาจาก popup ในหน้าประวัติ ผ่าน sessionStorage
+           ทับลงไปหลัง prefillForm เสร็จ ไม่งั้นค่าเดิมจะทับค่าใหม่ */
+        const copyId = urlParams.get('copy');
+        if (copyId && !editId) {
+            try {
+                const res = await fetch(`${API_BASE}/expenses`);
+                if (!res || !res.ok) throw new Error('ดึงใบต้นฉบับไม่สำเร็จ HTTP ' + (res ? res.status : '-'));
+                const all = await res.json();
+                const src = Array.isArray(all) ? all.find(e => String(e.id) === copyId) : null;
+                if (!src) throw new Error('ไม่พบใบต้นฉบับเลขที่ ' + copyId);
+
+                await prefillForm(src);               // เติมทุกอย่างรวมไฟล์แนบ
+                copiedFromId = copyId;
+                copiedFromName = String(src.requestedBy || '').trim();
+
+                let plan = null;
+                try { plan = JSON.parse(sessionStorage.getItem('pbCopyPlan') || 'null'); } catch (e2) {}
+                // ใบสั่งต้องเป็นของใบนี้จริง ไม่งั้นค่าค้างจากการทำซ้ำครั้งก่อนจะหลุดมาใส่
+                if (plan && String(plan.id) === String(copyId)) {
+                    const set = (i, v) => { const el = document.getElementById(i); if (el && v) el.value = v; };
+                    set('activityName', plan.activityName);
+                    set('dateStart',    plan.travelStart);
+                    set('dateEnd',      plan.travelEnd);
+                    set('periodStart',  plan.periodStart);
+                    set('periodEnd',    plan.periodEnd);
+                    if (typeof onTripDatesChange === 'function') { try { onTripDatesChange(); } catch (e3) {} }
+                }
+                try { sessionStorage.removeItem('pbCopyPlan'); } catch (e4) {}
+
+                document.getElementById('pageTitle').textContent = 'ทำซ้ำรายการเบิก';
+                const banner = document.getElementById('copyModeBanner');
+                const bt = document.getElementById('copyModeBannerText');
+                if (banner && bt) {
+                    const n = existingAttachments.length;
+                    bt.textContent = 'ใบนี้คัดลอกมาจากใบเลขที่ ' + copyId +
+                        ' ของ ' + (copiedFromName || 'ไม่ระบุชื่อ') +
+                        (n > 0 ? ' พร้อมไฟล์แนบ ' + n + ' ไฟล์' : '') +
+                        ' — ตรวจตัวเลข วันที่ และไฟล์แนบให้ตรงกับการเดินทางครั้งนี้ก่อนบันทึก';
+                    banner.classList.remove('hidden');
+                }
+            } catch (e) {
+                console.error('[copy] ทำซ้ำใบไม่สำเร็จ', e);
+                const btn = document.getElementById('submitBtn');
+                if (btn) { btn.disabled = true; btn.textContent = 'ทำซ้ำไม่สำเร็จ — บันทึกไม่ได้'; }
+                const NL3 = String.fromCharCode(10);
+                alert('❌ ทำซ้ำใบนี้ไม่สำเร็จ' + NL3 + NL3 +
+                      'ข้อมูลบางส่วนอาจไม่ถูกโหลดขึ้นมา ระบบจึงปิดปุ่มบันทึกไว้' + NL3 +
+                      'เพื่อไม่ให้บันทึกใบที่ข้อมูลไม่ครบ' + NL3 + NL3 +
+                      'เลขที่ใบต้นฉบับ ' + copyId + NL3 +
+                      'รายละเอียด: ' + (e && e.message ? e.message : e));
+            }
+        }
     }
 
     let _profilesCache = [];
@@ -5545,6 +5615,10 @@
         const position = document.getElementById('position')?.value || '';
         let metadata = {
             _pdfTemplates: templates, _budgetCategoryId: catId, _position: position,
+            /* ใบนี้ทำซ้ำมาจากใบไหน — หน้าประวัติใช้ค่านี้ขึ้นป้าย "สำเนา"
+               ให้คนตรวจรู้ว่าควรเปิดดูไฟล์แนบกับตัวเลขอีกรอบ (4 ธ.ค. 2569)
+               ใบปกติไม่มีคีย์นี้ ป้ายจึงไม่ขึ้น */
+            ...(copiedFromId ? { _copiedFrom: copiedFromId } : {}),
             _activityName: document.getElementById('activityName')?.value || '',
             _affiliation:  document.getElementById('affiliation')?.value || '',
             // วันที่ที่พิมพ์ลงเอกสารทุกใบ เดิมใช้วันที่กดบันทึกซึ่งแก้ไม่ได้
@@ -6039,6 +6113,30 @@
         const finalAmount = parseFloat(document.getElementById('totalAmount').dataset.value || 0);
         if (finalAmount <= 0) return alert("ยอดเบิกต้องมากกว่า 0 บาท");
 
+        /* ══════════ ไฟล์แนบที่ทำซ้ำมา อาจเป็นของคนอื่น (4 ธ.ค. 2569) ══════════
+           เจ้าของงานสั่งให้ทำซ้ำคัดลอกไฟล์แนบไปด้วย เพราะเคสจริงคือ
+           "ประชุมครั้งหนึ่งมีคนมา 10 คน ต้องทำซ้ำ 10 ใบ"
+           แต่ 10 คนนั้นใบเสร็จและบิลโรงแรมเป็นของใครของมัน
+           ถ้าชื่อผู้ขอเบิกถูกเปลี่ยนไปจากใบต้นฉบับ แปลว่ากำลังทำใบให้คนอื่น
+           ไฟล์ที่ติดมาจึงเป็นของเจ้าของใบเดิม ต้องถามก่อนที่เอกสารจะหลุดไปถึงการเงิน
+
+           ถามอย่างเดียว ไม่ลบให้เอง ไม่ห้ามบันทึก — บางครั้งใช้ไฟล์ร่วมกันได้จริง
+           เช่น ภาพแผนที่เส้นทางเดียวกัน หรือหนังสือเชิญประชุมฉบับเดียวกัน */
+        if (copiedFromId && existingAttachments.length > 0) {
+            const nowName = String(requester || '').trim();
+            if (copiedFromName && nowName && nowName !== copiedFromName) {
+                const NL4 = String.fromCharCode(10);
+                const okGo = confirm(
+                    'ใบนี้ทำซ้ำมาจากใบของ "' + copiedFromName + '"' + NL4 +
+                    'แต่ผู้ขอเบิกของใบนี้คือ "' + nowName + '"' + NL4 + NL4 +
+                    'ไฟล์แนบ ' + existingAttachments.length + ' ไฟล์ที่ติดมา เป็นของ ' + copiedFromName + NL4 +
+                    'ถ้าเป็นใบเสร็จหรือบิลโรงแรม ต้องเปลี่ยนเป็นของ ' + nowName + ' ก่อน' + NL4 + NL4 +
+                    'ยืนยันใช้ไฟล์แนบชุดเดิมต่อไปหรือไม่?'
+                );
+                if (!okGo) return;
+            }
+        }
+
         const btn = document.getElementById('submitBtn');
         const originalText = btn.innerHTML;
         btn.innerHTML = '⏳ กำลังประมวลผลไฟล์...'; btn.disabled = true;
@@ -6152,6 +6250,11 @@
      *  ไม่งั้น PUT จะเขียนทับด้วย images:[] แล้วใบเสร็จเดิมหายหมด
      *  (ช่องอัปโหลดว่างเปล่าเสมอตอนเปิดมาแก้ ใส่ไฟล์เดิมกลับเข้าไปไม่ได้) */
     let existingAttachments = [];
+    /* ทำซ้ำใบเบิก (4 ธ.ค. 2569) — จำไว้ว่าใบนี้คัดลอกมาจากใบไหน และของใคร
+       ชื่อเจ้าของใบต้นฉบับใช้เทียบตอนบันทึก ถ้าผู้ใช้เปลี่ยนชื่อผู้ขอเบิก
+       แปลว่ากำลังทำใบให้คนอื่น ไฟล์แนบที่ติดมาจึงเป็นของคนเดิม ต้องถามก่อน */
+    let copiedFromId = null;
+    let copiedFromName = '';
 
     /** โชว์ไฟล์แนบเดิมให้เห็นว่ายังอยู่ พร้อมปุ่มลบทีละไฟล์ */
     function showExistingAttachments() {
