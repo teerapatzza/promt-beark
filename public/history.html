@@ -351,8 +351,11 @@
             
             const uniqueActivities = [...new Set(raw.map(x => x.inputMetadata && x.inputMetadata._activityName ? x.inputMetadata._activityName : ''))].filter(x => x !== '');
             
-            uniqueRequesters.forEach(r => reqList.innerHTML += `<option value="${r}">`);
-            uniqueActivities.forEach(a => projList.innerHTML += `<option value="${a}">`);
+            /* 9 ธ.ค. 2569 — ประกอบข้อความให้ครบก่อนแล้วค่อยใส่ครั้งเดียว
+               การเขียน innerHTML += ในลูปทำให้เบราว์เซอร์สร้างรายการใหม่ทั้งชุดทุกรอบ
+               เสียงานแบบกำลังสองตามจำนวนรายการ (ดู draw() ซึ่งเป็นสาเหตุหลักที่หน้าช้า) */
+            reqList.innerHTML = uniqueRequesters.map(r => `<option value="${r}">`).join('');
+            projList.innerHTML = uniqueActivities.map(a => `<option value="${a}">`).join('');
         }
 
         function draw() {
@@ -378,6 +381,14 @@
                 emptyState.classList.add('hidden'); emptyState.classList.remove('flex');
             }
 
+            /* 9 ธ.ค. 2569 — เก็บ HTML ของทุกแถวไว้ก่อน แล้วใส่เข้าตารางครั้งเดียวตอนจบ
+               เดิมเขียน tbody.innerHTML += ในลูป ซึ่งสั่งให้เบราว์เซอร์แปลงตารางทั้งใบ
+               เป็นข้อความ ต่อข้อความ แล้วแยกวิเคราะห์สร้าง DOM ใหม่ทั้งตารางทุกรอบ
+               แถวที่ N จึงเสียงานเท่ากับตารางขนาด N รวมทั้งลูปโตแบบกำลังสอง
+               วัดจริง 500 แถวใช้ 22,726 ms  ของจริงบน production 555 ใบใช้กว่า 30 วินาที
+               และแต่ละแถวมีปุ่ม 5 ปุ่มพร้อม SVG เต็ม ข้อความที่ต้องแปลงไปกลับจึงยาวมาก
+               ชุดตรวจ scripts/test-history-render-speed.mjs กันไม่ให้กลับไปเป็นแบบเดิม */
+            const rowsHtml = [];
             filtered.forEach((x, index) => {
                 const rowDate = x.createdAt ? new Date(x.createdAt).toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
                 const reqName = x.requestedBy || '';
@@ -406,7 +417,7 @@
                 // ข้อความจะไหลผ่านใต้ช่องปุ่มแล้วมองเห็นซ้อนขึ้นมา
                 const rowBg = index % 2 ? 'bg-slate-50' : 'bg-white';
 
-                tbody.innerHTML += `
+                rowsHtml.push(`
                     <tr class="group ${rowBg} hover:bg-blue-50 transition-colors">
                         <td class="p-4 align-middle text-center text-slate-400 text-sm">${index + 1}</td>
                         <td class="p-4 align-middle text-slate-600 text-sm">${rowDate}</td>
@@ -473,8 +484,10 @@
                             </div>
                         </td>
                     </tr>
-                `;
+                `);
             });
+            /* ใส่ทีเดียวจบ เบราว์เซอร์จึงแยกวิเคราะห์และสร้าง DOM รอบเดียว ไม่ใช่รอบละแถว */
+            tbody.innerHTML = rowsHtml.join('');
         }
 
         function renderInput(label, value, icon = '') {
